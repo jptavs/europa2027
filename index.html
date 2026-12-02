@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Votação &amp; Simulador de Hospedagens — Europa 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    /* Estilo sutil para barra de rolagem horizontal nos filtros mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+
+  <!-- Cabeçalho Executivo Fixo -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+              Votação &amp; Simulador de Hospedagens — Europa 2027
+            </h1>
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+              22/01 a 04/02/2027 · 13 noites
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+            Contabilidade 100% Individual (1 pessoa, c/ café + taxas) · Câmbio 01/12/2026: <strong class="text-slate-700">EUR = R$ 6,07</strong> | <strong class="text-slate-700">CHF = R$ 6,60</strong> · Teto: <strong class="text-slate-700">R$ 6.800,00</strong>
+          </p>
+        </div>
+
+        <!-- Botões de Preenchimento Rápido (Presets) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="applyPreset('cheapest')"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer shadow-sm"
+          >
+            Cenário Mais Barato (Mix Real)
+          </button>
+          <button
+            type="button"
+            onclick="applyPreset('4star')"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer shadow-sm"
+          >
+            Cenário 4★ Equilíbrio
+          </button>
+          <button
+            type="button"
+            onclick="clearSelection()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer"
+          >
+            Limpar Seleção
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Filtros -->
+      <div class="mt-3 pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0" id="cityFilters"></div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="filterTripleBtn"
+            onclick="toggleQuickFilter('triple')"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+          >
+            Apenas com Triplo disponível
+          </button>
+          <button
+            type="button"
+            id="filterStationBtn"
+            onclick="toggleQuickFilter('station')"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+          >
+            Apenas a ≤ 500m planos da estação
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Coluna Esquerda: Catálogo das 6 Cidades -->
+    <div class="lg:col-span-8 space-y-6" id="citiesContainer"></div>
+
+    <!-- Coluna Direita: Painel Lateral Fixo (Minha Seleção por Cidade) -->
+    <aside class="lg:col-span-4 lg:sticky lg:top-36 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Minha Seleção por Cidade</h2>
+            <p class="text-[11px] text-slate-500">Misture ocupações livremente por base</p>
+          </div>
+          <span id="asideProgressBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200">
+            0 de 6 cidades
+          </span>
+        </div>
+
+        <!-- Lista das 6 Cidades -->
+        <ul id="asideSummaryList" class="mt-3 divide-y divide-slate-100 text-xs"></ul>
+
+        <!-- Totais Consolidados -->
+        <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Total Individual (R$)</span>
+            <span id="asideTotalBrl" class="text-2xl font-extrabold text-slate-900 tabular-nums">R$ 0,00</span>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-slate-600">
+            <span>Parciais em moeda local:</span>
+            <span id="asideCurrencyPartials" class="font-semibold text-slate-800 tabular-nums">€ 0,00 · CHF 0,00</span>
+          </div>
+
+          <!-- Barra de Progresso vs Teto R$ 6.800,00 -->
+          <div class="pt-1">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-500">Teto: R$ 6.800,00</span>
+              <span id="asideMetaStatus" class="font-bold text-emerald-700">Folga de R$ 6.800,00</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div id="asideMetaBar" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão Copiar Resumo para WhatsApp -->
+        <div class="mt-4 space-y-2">
+          <button
+            type="button"
+            onclick="copySummaryWhatsApp()"
+            class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer shadow-sm flex items-center justify-center gap-2"
+          >
+            <span>Copiar Resumo para WhatsApp</span>
+          </button>
+          <div id="copyFeedback" class="text-center text-xs font-bold text-emerald-700 opacity-0 transition-opacity duration-200">
+            Copiado!
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // Constantes financeiras oficiais (01/12/2026)
+    const FX_RATES = {
+      EUR: 6.07,
+      CHF: 6.60
+    };
+    const BUDGET_CEILING_BRL = 6800.00;
+
+    // Base de dados exata das 6 cidades e 18 hotéis
+    const CITIES = [
+      {
+        id: 'roma',
+        short: 'Roma',
+        title: '1. Roma, Itália (22–25/01/2027 · 3 noites)',
+        subtitle: 'Imposto municipal: € 6,00/noite (3★) | € 7,50/noite (4★). Chegada em FCO às 07h05 (guarda-volumes obrigatório).',
+        hotels: [
+          {
+            id: 'roma-raffaello',
+            name: 'Hotel Raffaello',
+            stars: '3★ Sup.',
+            rating: '9,0 (1.107 aval.)',
+            nearStation500m: false,
+            logistics: '700m planos da Termini (Rione Monti) · Elevador · Recepção 24h + guarda-volumes · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/hotelraffaello.pt-br.html?checkin=2027-01-22&checkout=2027-01-25',
+            rooms: {
+              triplo: { available: true, price: 190.50 },
+              duplo: { available: true, price: 215.14 },
+              individual: { available: true, price: 397.50 }
+            }
+          },
+          {
+            id: 'roma-pace',
+            name: 'Hotel Pace Helvezia',
+            stars: '4★',
+            rating: '8,0 (631 aval.)',
+            nearStation500m: false,
+            logistics: 'Piazza Venezia (~1,4km Termini, táxi c/ malas) · Elevador · Recepção 24h + guarda-volumes · Café incluso no terraço',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/pacehelveziarome.pt-br.html?checkin=2027-01-22&checkout=2027-01-25',
+            rooms: {
+              triplo: { available: true, price: 220.00 },
+              duplo: { available: true, price: 233.38 },
+              individual: { available: true, price: 381.00 }
+            }
+          },
+          {
+            id: 'roma-forum',
+            name: 'Hotel Forum',
+            stars: '4★',
+            rating: '8,1 (Booking)',
+            nearStation500m: false,
+            logistics: 'Fóruns Imperiais (~1,5km Termini, táxi c/ malas) · Elevador · Recepção 24h · Café panorâmico incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/forum.pt-br.html?checkin=2027-01-22&checkout=2027-01-25',
+            rooms: {
+              triplo: { available: true, price: 330.50 },
+              duplo: { available: true, price: 435.00 },
+              individual: { available: true, price: 607.50 }
+            }
+          }
+        ]
+      },
+      {
+        id: 'florenca',
+        short: 'Florença',
+        title: '2. Florença, Itália (25–27/01/2027 · 2 noites)',
+        subtitle: 'Imposto municipal: € 6,00/noite (3★) | € 7,00/noite (4★). Entorno da estação Firenze S.M.N.',
+        hotels: [
+          {
+            id: 'florenca-nazioni',
+            name: 'Hotel Delle Nazioni',
+            stars: '3★',
+            rating: '8,4 (3.393 aval.)',
+            nearStation500m: true,
+            logistics: '150m planos da Firenze S.M.N. · Elevador · Recepção 24h + guarda-volumes · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/hoteldellenazionifirenze.html?checkin=2027-01-25&checkout=2027-01-27',
+            rooms: {
+              triplo: { available: true, price: 92.65 },
+              duplo: { available: true, price: 107.96 },
+              individual: { available: true, price: 180.00 }
+            }
+          },
+          {
+            id: 'florenca-albani',
+            name: 'Hotel Albani Firenze',
+            stars: '4★',
+            rating: '8,7 (2.677 aval.)',
+            nearStation500m: true,
+            logistics: '150m planos da Firenze S.M.N. · Elevador · Recepção 24h + guarda-volumes · Café incluso · Alerta: reservar de 2 em 2 quartos',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/albani-firenze.pt-br.html?checkin=2027-01-25&checkout=2027-01-27',
+            rooms: {
+              triplo: { available: false, reason: 'Triplo esgotado / puxa Suíte nesta data' },
+              duplo: { available: true, price: 112.29 },
+              individual: { available: true, price: 202.00 }
+            }
+          },
+          {
+            id: 'florenca-market',
+            name: 'The Market Urban Hotel',
+            stars: '4★',
+            rating: '8,8 (711 aval.)',
+            nearStation500m: true,
+            logistics: '300m planos da Firenze S.M.N. · Elevador (exigir prédio principal, evitar Anexo) · Recepção 24h · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/sempione-florence.html?checkin=2027-01-25&checkout=2027-01-27',
+            rooms: {
+              triplo: { available: false, reason: 'Sem Triplo padrão no Booking — apenas Family 4 pax / Anexo' },
+              duplo: { available: true, price: 130.00 },
+              individual: { available: true, price: 212.00 }
+            }
+          }
+        ]
+      },
+      {
+        id: 'veneza',
+        short: 'Veneza',
+        title: '3. Veneza, Itália (27–29/01/2027 · 2 noites)',
+        subtitle: 'Imposto baixa temporada: ~€ 2,40–3,50/noite. Opções junto à estação Venezia Santa Lucia.',
+        hotels: [
+          {
+            id: 'veneza-abbazia',
+            name: 'Hotel Abbazia',
+            stars: '3★',
+            rating: '9,0 (2.926 aval.)',
+            nearStation500m: true,
+            logistics: '150m planos de Venezia S. Lucia (ZERO pontes e ZERO vaporetto!) · Elevador confirmado · Recepção 24h · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/abbazia.pt-br.html?checkin=2027-01-27&checkout=2027-01-29',
+            rooms: {
+              triplo: { available: true, price: 132.32 },
+              duplo: { available: true, price: 158.00 },
+              individual: { available: true, price: 176.80 }
+            }
+          },
+          {
+            id: 'veneza-carlton',
+            name: 'Hotel Carlton on the Grand Canal',
+            stars: '4★',
+            rating: '8,0 (7.182 aval.)',
+            nearStation500m: false,
+            logistics: '~150m da S. Lucia (atenção: exige cruzar Ponte degli Scalzi c/ degraus para malas 23kg) · 3 elevadores · Recepção 24h · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/carltongrandcanal.html?checkin=2027-01-27&checkout=2027-01-29',
+            rooms: {
+              triplo: { available: true, price: 134.77 },
+              duplo: { available: true, price: 165.00 },
+              individual: { available: true, price: 265.00 }
+            }
+          },
+          {
+            id: 'veneza-antiche',
+            name: 'Hotel Antiche Figure',
+            stars: '3★',
+            rating: '9,3 (Booking)',
+            nearStation500m: false,
+            logistics: '~150m da S. Lucia (atenção: exige cruzar Ponte degli Scalzi c/ degraus) · Elevador no principal (evitar Anexo c/ escadas) · Recepção 24h · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/it/hotelantichefigure.html?checkin=2027-01-27&checkout=2027-01-29',
+            rooms: {
+              triplo: { available: true, price: 143.09 },
+              duplo: { available: true, price: 162.00 },
+              individual: { available: false, reason: 'Sem quarto Individual no inventário Booking' }
+            }
+          }
+        ]
+      },
+      {
+        id: 'innsbruck',
+        short: 'Innsbruck',
+        title: '4. Innsbruck, Áustria (29/01–01/02/2027 · 3 noites)',
+        subtitle: 'Ortstaxe € 4,00/noite + Welcome Card PLUS incluso (transporte público gratuito na cidade).',
+        hotels: [
+          {
+            id: 'innsbruck-leipziger',
+            name: 'Leipziger Hof Innsbruck',
+            stars: '4★',
+            rating: '8,8 (1.360 aval.)',
+            nearStation500m: false,
+            logistics: '~900m planos da Hbf (ou 3 min no bonde Linha 3 a 50m) · Elevador · Recepção 24h · Café + Welcome Card PLUS inclusos',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/at/leipzigerhofinnsbruck.pt-br.html?checkin=2027-01-29&checkout=2027-02-01',
+            rooms: {
+              triplo: { available: true, price: 211.86 },
+              duplo: { available: true, price: 248.00 },
+              individual: { available: true, price: 425.00 }
+            }
+          },
+          {
+            id: 'innsbruck-zach',
+            name: 'Boutique Hotel Zach',
+            stars: '3★',
+            rating: '8,8 (Booking)',
+            nearStation500m: true,
+            logistics: '450m planos da Hbf · Alerta: exigir edifício principal (anexo só escadas), degraus na entrada e recepção fecha à noite · Café incluso',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/at/zach.pt-br.html?checkin=2027-01-29&checkout=2027-02-01',
+            rooms: {
+              triplo: { available: true, price: 231.05 },
+              duplo: { available: true, price: 306.43 },
+              individual: { available: true, price: 465.00 }
+            }
+          },
+          {
+            id: 'innsbruck-sailer',
+            name: 'Hotel Sailer',
+            stars: '4★',
+            rating: '8,7 (3.086 aval.)',
+            nearStation500m: true,
+            logistics: '200m planos (2 min a pé) da Innsbruck Hbf · Elevadores · Recepção 24h + sauna · Café + Welcome Card PLUS inclusos',
+            currency: 'EUR',
+            url: 'https://www.booking.com/hotel/at/sailer.en-gb.html?checkin=2027-01-29&checkout=2027-02-01',
+            rooms: {
+              triplo: { available: true, price: 236.57 },
+              duplo: { available: true, price: 272.00 },
+              individual: { available: true, price: 445.00 }
+            }
+          }
+        ]
+      },
+      {
+        id: 'chur',
+        short: 'Chur',
+        title: '5. Chur, Suíça (01–03/02/2027 · 2 noites)',
+        subtitle: 'Kurtaxe CHF 2,60/noite + Gästekarte (ônibus urbano gratuito) + café da manhã incluso.',
+        hotels: [
+          {
+            id: 'chur-post',
+            name: 'Central Hotel Post Chur',
+            stars: '3★',
+            rating: '8,5 (Booking)',
+            nearStation500m: true,
+            logistics: '500m planos da Chur Bahnhof · Elevador nível da rua · Café + Gästekarte inclusos (evitar quartos c/ banheiro compartilhado; pedir andar alto interno)',
+            currency: 'CHF',
+            url: 'https://www.booking.com/hotel/ch/comfort-post.pt-br.html?checkin=2027-02-01&checkout=2027-02-03',
+            rooms: {
+              triplo: { available: true, price: 148.91 },
+              duplo: { available: true, price: 165.44 },
+              individual: { available: true, price: 268.00 }
+            }
+          },
+          {
+            id: 'chur-alpenstadt',
+            name: 'Hotel Alpenstadt',
+            stars: '3,5★',
+            rating: '8,9 (213 aval.)',
+            nearStation500m: false,
+            logistics: '~650m planos (Altstadt) · Elevador · Alerta: recepção fecha às 22h · Café + Gästekarte inclusos',
+            currency: 'CHF',
+            url: 'https://www.booking.com/hotel/ch/alpenstadt.html?checkin=2027-02-01&checkout=2027-02-03',
+            rooms: {
+              triplo: { available: true, price: 162.20 },
+              duplo: { available: true, price: 188.01 },
+              individual: { available: true, price: 310.00 }
+            }
+          },
+          {
+            id: 'chur-abc',
+            name: 'ABC Swiss Quality Hotel',
+            stars: '4★',
+            rating: '9,1 (2.301 aval.)',
+            nearStation500m: true,
+            logistics: '150m planos (em frente à Chur Bahnhof) · Elevador · Recepção · Café + Gästekarte inclusos',
+            currency: 'CHF',
+            url: 'https://www.booking.com/hotel/ch/swissqabc.html?checkin=2027-02-01&checkout=2027-02-03',
+            rooms: {
+              triplo: { available: false, reason: 'Hotel não oferece quarto Triplo' },
+              duplo: { available: true, price: 291.48 },
+              individual: { available: true, price: 485.00 }
+            }
+          }
+        ]
+      },
+      {
+        id: 'zurique',
+        short: 'Zurique',
+        title: '6. Zurique, Suíça (03–04/02/2027 · 1 noite)',
+        subtitle: 'City Tax CHF 3,50/noite · Última noite antes do voo Swiss LX92 às 22h40 (Aeroporto ZRH).',
+        hotels: [
+          {
+            id: 'zurique-glarnischhof',
+            name: 'Hotel Glärnischhof by Trinity',
+            stars: '4★',
+            rating: '8,4 (Booking/Hoteis)',
+            nearStation500m: false,
+            logistics: 'Região plana Enge/Paradeplatz (15 min do aeroporto ZRH) · Elevador · Recepção 24h + guarda-volumes até 19h30 · Café incluso · Alerta: dividir reserva de 2 em 2 quartos',
+            currency: 'CHF',
+            url: 'https://www.google.com/travel/search?q=Hotel+Gl%C3%A4rnischhof+by+Trinity&dates=2027-02-03_2027-02-04',
+            rooms: {
+              triplo: { available: false, reason: 'Triplo esgotado p/ 03–04/02 — Só Duplo/Indiv.' },
+              duplo: { available: true, price: 96.05 },
+              individual: { available: true, price: 178.50 }
+            }
+          },
+          {
+            id: 'zurique-montana',
+            name: 'Hotel Montana Zürich',
+            stars: '3★',
+            rating: '7,4 (4.378 aval.)',
+            nearStation500m: true,
+            logistics: '300m planos atrás da Zürich HB (acesso direto ao trem p/ aeroporto ZRH) · Elevador · Recepção 24h + guarda-volumes · Café incluso',
+            currency: 'CHF',
+            url: 'https://www.booking.com/hotel/ch/bookingsbestwesternhotelmontana.html?checkin=2027-02-03&checkout=2027-02-04',
+            rooms: {
+              triplo: { available: false, reason: 'Sem Triplo padrão no Booking — apenas Duplo / Family / Quad' },
+              duplo: { available: true, price: 110.00 },
+              individual: { available: true, price: 185.00 }
+            }
+          },
+          {
+            id: 'zurique-adler',
+            name: 'Hotel Adler Zürich',
+            stars: '3★ Sup.',
+            rating: '8,9 (1.496 aval.)',
+            nearStation500m: false,
+            logistics: '~550m planos da Zürich HB (Niederdorf plano) · Elevador · Recepção 24h + guarda-volumes · Café incluso',
+            currency: 'CHF',
+            url: 'https://www.booking.com/hotel/ch/adler.html?checkin=2027-02-03&checkout=2027-02-04',
+            rooms: {
+              triplo: { available: true, price: 138.50 },
+              duplo: { available: true, price: 165.00 },
+              individual: { available: true, price: 265.00 }
+            }
+          }
+        ]
+      }
+    ];
+
+    // Estado da aplicação
+    let activeCityFilter = 'all';
+    let filterOnlyTriple = false;
+    let filterOnlyStation = false;
+
+    // selections[cityId] = { hotelId: string, roomType: 'triplo' | 'duplo' | 'individual' }
+    let selections = {};
+
+    function fmtBRL(value) {
+      return 'R$ ' + value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtLocal(value, currency) {
+      const formatted = value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return currency === 'EUR' ? `€ ${formatted}` : `CHF ${formatted}`;
+    }
+
+    function toBRL(value, currency) {
+      return value * FX_RATES[currency];
+    }
+
+    // Retorna a melhor ocupação disponível na ordem: triplo -> duplo -> individual
+    function getBestAvailableRoom(hotel, preferredRoom) {
+      if (preferredRoom && hotel.rooms[preferredRoom] && hotel.rooms[preferredRoom].available) {
+        return preferredRoom;
+      }
+      const order = ['triplo', 'duplo', 'individual'];
+      for (const r of order) {
+        if (hotel.rooms[r] && hotel.rooms[r].available) {
+          return r;
+        }
+      }
+      return null;
+    }
+
+    // Presets
+    function applyPreset(presetName) {
+      if (presetName === 'cheapest') {
+        selections = {
+          roma: { hotelId: 'roma-raffaello', roomType: 'triplo' },
+          florenca: { hotelId: 'florenca-nazioni', roomType: 'triplo' },
+          veneza: { hotelId: 'veneza-abbazia', roomType: 'triplo' },
+          innsbruck: { hotelId: 'innsbruck-leipziger', roomType: 'triplo' },
+          chur: { hotelId: 'chur-post', roomType: 'triplo' },
+          zurique: { hotelId: 'zurique-glarnischhof', roomType: 'duplo' }
+        };
+      } else if (presetName === '4star') {
+        selections = {
+          roma: { hotelId: 'roma-pace', roomType: 'triplo' },
+          florenca: { hotelId: 'florenca-albani', roomType: 'duplo' },
+          veneza: { hotelId: 'veneza-carlton', roomType: 'triplo' },
+          innsbruck: { hotelId: 'innsbruck-sailer', roomType: 'triplo' },
+          chur: { hotelId: 'chur-abc', roomType: 'duplo' },
+          zurique: { hotelId: 'zurique-glarnischhof', roomType: 'duplo' }
+        };
+      }
+      render();
+    }
+
+    function clearSelection() {
+      selections = {};
+      render();
+    }
+
+    function setCityFilter(cityId) {
+      activeCityFilter = cityId;
+      render();
+    }
+
+    function toggleQuickFilter(type) {
+      if (type === 'triple') filterOnlyTriple = !filterOnlyTriple;
+      if (type === 'station') filterOnlyStation = !filterOnlyStation;
+      render();
+    }
+
+    // Selecionar hotel clicando no corpo do cartão
+    function selectHotelCard(cityId, hotelId) {
+      const city = CITIES.find(c => c.id === cityId);
+      const hotel = city.hotels.find(h => h.id === hotelId);
+      const current = selections[cityId];
+      const preferred = (current && current.hotelId === hotelId) ? current.roomType : null;
+      const roomType = getBestAvailableRoom(hotel, preferred);
+      if (roomType) {
+        selections[cityId] = { hotelId, roomType };
+        render();
+      }
+    }
+
+    // Selecionar hotel + ocupação específica clicando no botão de ocupação
+    function selectHotelRoom(cityId, hotelId, roomType, event) {
+      event.stopPropagation();
+      const city = CITIES.find(c => c.id === cityId);
+      const hotel = city.hotels.find(h => h.id === hotelId);
+      if (!hotel.rooms[roomType] || !hotel.rooms[roomType].available) return;
+      selections[cityId] = { hotelId, roomType };
+      render();
+    }
+
+    function renderFilters() {
+      const filtersEl = document.getElementById('cityFilters');
+      const items = [{ id: 'all', label: 'Todas (6)' }, ...CITIES.map(c => ({ id: c.id, label: c.short }))];
+      filtersEl.innerHTML = items.map(item => `
+        <button
+          type="button"
+          onclick="setCityFilter('${item.id}')"
+          class="px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+            activeCityFilter === item.id
+              ? 'bg-slate-900 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }"
+        >
+          ${item.label}
+        </button>
+      `).join('');
+
+      const tripleBtn = document.getElementById('filterTripleBtn');
+      tripleBtn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+        filterOnlyTriple
+          ? 'bg-slate-900 text-white border-slate-900'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+      }`;
+
+      const stationBtn = document.getElementById('filterStationBtn');
+      stationBtn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+        filterOnlyStation
+          ? 'bg-slate-900 text-white border-slate-900'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+      }`;
+    }
+
+    function renderCities() {
+      const container = document.getElementById('citiesContainer');
+      container.innerHTML = '';
+
+      const visibleCities = activeCityFilter === 'all'
+        ? CITIES
+        : CITIES.filter(c => c.id === activeCityFilter);
+
+      const roomDefs = [
+        { key: 'triplo', label: 'Triplo' },
+        { key: 'duplo', label: 'Duplo' },
+        { key: 'individual', label: 'Individual' }
+      ];
+
+      visibleCities.forEach(city => {
+        const filteredHotels = city.hotels.filter(hotel => {
+          if (filterOnlyTriple && !hotel.rooms.triplo.available) return false;
+          if (filterOnlyStation && !hotel.nearStation500m) return false;
+          return true;
+        });
+
+        const sel = selections[city.id];
+        const section = document.createElement('section');
+        section.className = 'bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm';
+
+        let bodyHtml = '';
+        if (filteredHotels.length === 0) {
+          bodyHtml = `
+            <div class="p-6 text-center text-xs text-slate-500">
+              Nenhum hotel nesta cidade atende aos filtros rápidos selecionados.
+            </div>
+          `;
+        } else {
+          const cardsHtml = filteredHotels.map(hotel => {
+            const isHotelSelected = sel && sel.hotelId === hotel.id;
+
+            const roomButtonsHtml = roomDefs.map(rd => {
+              const room = hotel.rooms[rd.key];
+              const isRoomSelected = isHotelSelected && sel.roomType === rd.key;
+
+              if (!room.available) {
+                return `
+                  <button
+                    type="button"
+                    disabled
+                    onclick="event.stopPropagation()"
+                    title="${room.reason}"
+                    class="w-full text-left px-3 py-2 rounded-xl border border-slate-200 bg-slate-100/80 text-slate-400 cursor-not-allowed opacity-80"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-bold line-through">${rd.label}</span>
+                      <span class="text-[11px] font-semibold">⛔ Bloqueado</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500 mt-0.5 leading-tight">
+                      ${room.reason}
+                    </div>
+                  </button>
+                `;
+              }
+
+              const brlVal = toBRL(room.price, hotel.currency);
+              return `
+                <button
+                  type="button"
+                  onclick="selectHotelRoom('${city.id}', '${hotel.id}', '${rd.key}', event)"
+                  class="w-full text-left px-3 py-2 rounded-xl border transition cursor-pointer ${
+                    isRoomSelected
+                      ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+                      : 'border-slate-200 bg-slate-50/70 hover:border-slate-400 hover:bg-slate-100/80 text-slate-900'
+                  }"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold">${rd.label}</span>
+                    <div class="text-right tabular-nums">
+                      <span class="text-xs font-extrabold">${fmtBRL(brlVal)}</span>
+                      <span class="text-[11px] ml-1 ${isRoomSelected ? 'text-slate-300' : 'text-slate-500'}">(${fmtLocal(room.price, hotel.currency)})</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('');
+
+            return `
+              <div
+                onclick="selectHotelCard('${city.id}', '${hotel.id}')"
+                class="cursor-pointer rounded-xl p-4 flex flex-col justify-between transition border-2 ${
+                  isHotelSelected
+                    ? 'border-slate-900 bg-slate-50/50 shadow-sm'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }"
+              >
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200">
+                        ${hotel.stars}
+                      </span>
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                        ★ ${hotel.rating}
+                      </span>
+                    </div>
+                    ${isHotelSelected ? '<span class="text-[11px] font-extrabold text-emerald-700">✓ Selecionado</span>' : ''}
+                  </div>
+
+                  <h3 class="text-sm font-extrabold text-slate-900 leading-snug">${hotel.name}</h3>
+                  <p class="text-[11px] text-slate-600 mt-1.5 leading-relaxed">${hotel.logistics}</p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Escolha a ocupação (1 pessoa):
+                  </div>
+                  ${roomButtonsHtml}
+
+                  <div class="pt-2 flex justify-end">
+                    <a
+                      href="${hotel.url}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onclick="event.stopPropagation()"
+                      class="text-xs font-bold text-slate-800 hover:text-slate-950 underline underline-offset-2"
+                    >
+                      Abrir no Booking ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          bodyHtml = `<div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-4">${cardsHtml}</div>`;
+        }
+
+        section.innerHTML = `
+          <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">${city.title}</h2>
+            <p class="text-xs text-slate-600 mt-0.5">${city.subtitle}</p>
+          </div>
+          ${bodyHtml}
+        `;
+        container.appendChild(section);
+      });
+    }
+
+    function renderAside() {
+      const listEl = document.getElementById('asideSummaryList');
+      let chosenCount = 0;
+      let totalBrl = 0;
+      let totalEur = 0;
+      let totalChf = 0;
+
+      const roomLabels = {
+        triplo: 'Triplo',
+        duplo: 'Duplo',
+        individual: 'Individual'
+      };
+
+      const rowsHtml = CITIES.map(city => {
+        const sel = selections[city.id];
+        if (!sel) {
+          return `
+            <li class="py-2.5 flex items-center justify-between gap-2 text-slate-400">
+              <span class="font-semibold">${city.short}</span>
+              <span class="italic text-[11px]">Não selecionado</span>
+            </li>
+          `;
+        }
+
+        const hotel = city.hotels.find(h => h.id === sel.hotelId);
+        const room = hotel.rooms[sel.roomType];
+        const brlVal = toBRL(room.price, hotel.currency);
+
+        chosenCount += 1;
+        totalBrl += brlVal;
+        if (hotel.currency === 'EUR') totalEur += room.price;
+        if (hotel.currency === 'CHF') totalChf += room.price;
+
+        return `
+          <li class="py-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-slate-900">${city.short}:</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                  ${roomLabels[sel.roomType]}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-600 truncate mt-0.5">${hotel.name}</div>
+            </div>
+            <div class="text-right shrink-0 tabular-nums">
+              <div class="font-extrabold text-slate-900">${fmtBRL(brlVal)}</div>
+              <div class="text-[10px] text-slate-500">${fmtLocal(room.price, hotel.currency)}</div>
+            </div>
+          </li>
+        `;
+      }).join('');
+
+      listEl.innerHTML = rowsHtml;
+      document.getElementById('asideProgressBadge').textContent = `${chosenCount} de 6 cidades`;
+      document.getElementById('asideTotalBrl').textContent = fmtBRL(totalBrl);
+      document.getElementById('asideCurrencyPartials').textContent = `${fmtLocal(totalEur, 'EUR')} · ${fmtLocal(totalChf, 'CHF')}`;
+
+      const diff = BUDGET_CEILING_BRL - totalBrl;
+      const pct = Math.min(100, (totalBrl / BUDGET_CEILING_BRL) * 100);
+      const barEl = document.getElementById('asideMetaBar');
+      const statusEl = document.getElementById('asideMetaStatus');
+
+      barEl.style.width = `${pct}%`;
+      if (diff >= 0) {
+        barEl.className = 'h-full bg-emerald-600 rounded-full transition-all duration-300';
+        statusEl.className = 'font-bold text-emerald-700';
+        statusEl.textContent = `Folga de ${fmtBRL(diff)}`;
+      } else {
+        barEl.className = 'h-full bg-rose-600 rounded-full transition-all duration-300';
+        statusEl.className = 'font-bold text-rose-700';
+        statusEl.textContent = `Acima do teto em ${fmtBRL(Math.abs(diff))}`;
+      }
+    }
+
+    function copySummaryWhatsApp() {
+      const roomLabels = {
+        triplo: 'Triplo',
+        duplo: 'Duplo',
+        individual: 'Individual'
+      };
+
+      const lines = [];
+      lines.push('*VOTAÇÃO DE HOSPEDAGENS — EUROPA 2027*');
+      lines.push('22/01 a 04/02/2027 (13 noites · 1 pessoa c/ café + taxas)');
+      lines.push('');
+
+      let chosenCount = 0;
+      let totalBrl = 0;
+
+      CITIES.forEach(city => {
+        const sel = selections[city.id];
+        if (!sel) {
+          lines.push(`• ${city.short}: [Sem seleção]`);
+          return;
+        }
+        chosenCount += 1;
+        const hotel = city.hotels.find(h => h.id === sel.hotelId);
+        const room = hotel.rooms[sel.roomType];
+        const brlVal = toBRL(room.price, hotel.currency);
+        totalBrl += brlVal;
+
+        lines.push(`• *${city.short}*: ${hotel.name} (${roomLabels[sel.roomType]}) — ${fmtLocal(room.price, hotel.currency)} | *${fmtBRL(brlVal)}*`);
+      });
+
+      lines.push('');
+      lines.push(`Cidades selecionadas: ${chosenCount}/6`);
+      lines.push(`*Total Individual: ${fmtBRL(totalBrl)}* (Teto: ${fmtBRL(BUDGET_CEILING_BRL)})`);
+
+      const textarea = document.createElement('textarea');
+      textarea.value = lines.join('\n');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        const fb = document.getElementById('copyFeedback');
+        fb.classList.remove('opacity-0');
+        fb.classList.add('opacity-100');
+        setTimeout(() => {
+          fb.classList.remove('opacity-100');
+          fb.classList.add('opacity-0');
+        }, 2500);
+      } catch (e) {
+        console.error('Erro ao copiar resumo:', e);
+      }
+
+      document.body.removeChild(textarea);
+    }
+
+    function render() {
+      renderFilters();
+      renderCities();
+      renderAside();
+    }
+
+    // Inicializar com o "Cenário Mais Barato (Mix Real)" já pré-selecionado
+    document.addEventListener('DOMContentLoaded', () => {
+      applyPreset('cheapest');
+    });
+  </script>
+</body>
+</html>
